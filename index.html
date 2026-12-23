@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>霓虹暗棋</title>
+  <!-- 分頁上的小圖示（直接用內嵌 SVG，不需要另外的圖檔） -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230b0b1a' stroke='%2305d9e8' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ff2a6d'/%3E%3C/svg%3E">
+</head>
+<body>
+  <!-- 頂部資訊列：標題、雙方資訊、目前狀態 -->
+  <header class="top-bar">
+    <h1 class="title">霓虹暗棋</h1>
+    <div class="players">
+      <div class="player" id="player0">
+        <span class="player-name" id="player0Name">玩家一</span>
+        <span class="player-side" id="player0Side">未定</span>
+        <span class="player-left" id="player0Left">剩 16 子</span>
+      </div>
+      <div class="player" id="player1">
+        <span class="player-name" id="player1Name">玩家二</span>
+        <span class="player-side" id="player1Side">未定</span>
+        <span class="player-left" id="player1Left">剩 16 子</span>
+      </div>
+    </div>
+    <p class="status" id="status" aria-live="polite">請先選擇對戰方式</p>
+  </header>
+
+  <!-- 中央 3D 棋盤 -->
+  <main class="stage" id="stage"></main>
+
+  <!-- 底部控制列 -->
+  <footer class="bottom-bar">
+    <button type="button" class="btn btn-accent" id="endChainBtn" hidden>砲停手</button>
+    <button type="button" class="btn" id="restartBtn">重新開始</button>
+    <button type="button" class="btn btn-danger" id="resignBtn">認輸</button>
+    <button type="button" class="btn" id="rulesBtn">遊戲規則</button>
+  </footer>
+
+  <!-- 開局設定視窗 -->
+  <div class="modal" id="setupModal">
+    <div class="modal-box">
+      <h2>開局設定</h2>
+      <fieldset>
+        <legend>對戰方式</legend>
+        <label class="option"><input type="radio" name="mode" value="pvp" checked> 雙人輪流（同一台裝置）</label>
+        <label class="option"><input type="radio" name="mode" value="ai"> 單人對電腦</label>
+      </fieldset>
+      <fieldset id="levelField" hidden>
+        <legend>電腦難度</legend>
+        <label class="option"><input type="radio" name="level" value="beginner" checked> 入門</label>
+        <label class="option"><input type="radio" name="level" value="advanced"> 進階</label>
+      </fieldset>
+      <fieldset>
+        <legend>砲的規則</legend>
+        <label class="option"><input type="checkbox" id="optChain"> 砲可以連打（吃完還能吃就繼續）</label>
+        <label class="option"><input type="checkbox" id="optHidden"> 砲可以打未翻開的棋子</label>
+      </fieldset>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="setupCancelBtn" hidden>取消</button>
+        <button type="button" class="btn btn-accent" id="startBtn">開始</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 遊戲規則視窗 -->
+  <div class="modal" id="rulesModal" hidden>
+    <div class="modal-box">
+      <h2>遊戲規則</h2>
+      <ul class="rules">
+        <li>輪到你時，可以<strong>翻開</strong>一顆暗子，或<strong>移動</strong>一顆自己的棋子（上下左右走一格）。</li>
+        <li>第一位翻棋的人，翻到什麼顏色就是那一方。</li>
+        <li>大小順序：帥／將 &gt; 仕／士 &gt; 相／象 &gt; 俥／車 &gt; 傌／馬 &gt; 炮／包 &gt; 兵／卒。大吃小，同級可以互吃。</li>
+        <li>兵／卒可以吃帥／將，帥／將不能吃兵／卒。</li>
+        <li>炮／包不吃子時走一格；吃子時必須隔一顆棋，距離不限，什麼棋都能吃。</li>
+        <li>開啟「砲可以連打」時，砲吃完若還能再吃，可以繼續吃，或按「砲停手」結束。</li>
+        <li>開啟「砲可以打未翻開的棋子」時，砲可以隔一顆棋去打暗子，不論打到哪一方都會被吃掉。</li>
+        <li>吃光對方的棋子，或讓對方無棋可走就獲勝。連續 50 步沒有翻棋也沒有吃子算和局。</li>
+        <li>拖曳畫面可以旋轉視角，滾輪或雙指可以縮放。</li>
+      </ul>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-accent" id="rulesCloseBtn">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 認輸確認視窗 -->
+  <div class="modal" id="resignModal" hidden>
+    <div class="modal-box">
+      <h2>確定要認輸嗎？</h2>
+      <p id="resignText">按下確定後就會掀桌，這一局直接結束。</p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="resignCancelBtn">再想想</button>
+        <button type="button" class="btn btn-danger" id="resignOkBtn">確定，掀桌！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 結算視窗 -->
+  <div class="modal" id="resultModal" hidden>
+    <div class="modal-box">
+      <h2 id="resultTitle">遊戲結束</h2>
+      <p id="resultText"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-accent" id="againBtn">再來一局</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
