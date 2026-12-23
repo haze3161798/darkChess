@@ -13,11 +13,11 @@ function rand(min, max) {
 // pieces：[{ group, radius, height }]
 // floorY：地板的高度
 export function createFlip({ table, pieces, floorY }) {
-  const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -28, 0) });
+  const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -24, 0) });
   world.broadphase = new CANNON.SAPBroadphase(world);
   world.allowSleep = true;
   world.defaultContactMaterial.friction = 0.4;
-  world.defaultContactMaterial.restitution = 0.35;
+  world.defaultContactMaterial.restitution = 0.5; // 彈性高一點，落地後多彈幾下
 
   const links = []; // 物理物體和畫面物件的對應
 
@@ -29,10 +29,10 @@ export function createFlip({ table, pieces, floorY }) {
 
   // 四面看不見的牆，讓棋子不會飛到畫面外太遠的地方
   const walls = [
-    { x: 0, z: -9, turn: 0 },
-    { x: 0, z: 8, turn: Math.PI },
-    { x: -14, z: 0, turn: Math.PI / 2 },
-    { x: 14, z: 0, turn: -Math.PI / 2 },
+    { x: 0, z: -13, turn: 0 },
+    { x: 0, z: 11, turn: Math.PI },
+    { x: -19, z: 0, turn: Math.PI / 2 },
+    { x: 19, z: 0, turn: -Math.PI / 2 },
   ];
   for (const wall of walls) {
     const body = new CANNON.Body({ mass: 0, shape: new CANNON.Plane() });
@@ -54,8 +54,8 @@ export function createFlip({ table, pieces, floorY }) {
   tableBody.quaternion.copy(table.group.quaternion);
   // 隨機從左邊或右邊掀起來：棋子被甩向一側，桌子翻滾到另一側，才不會把棋子全蓋住
   const dir = Math.random() < 0.5 ? 1 : -1;
-  tableBody.velocity.set(dir * 4.5, 9.5, 0);
-  tableBody.angularVelocity.set(rand(-0.8, 0.8), rand(-0.6, 0.6), dir * 5.2);
+  tableBody.velocity.set(dir * 6, 17, rand(-2, 1));
+  tableBody.angularVelocity.set(rand(-2.5, 2.5), rand(-2, 2), dir * 9);
   world.addBody(tableBody);
   links.push({ body: tableBody, group: table.group });
 
@@ -69,9 +69,12 @@ export function createFlip({ table, pieces, floorY }) {
     });
     body.position.copy(piece.group.position);
     body.quaternion.copy(piece.group.quaternion);
-    body.linearDamping = 0.08;
-    body.velocity.set(rand(-6, 6), rand(8, 15), rand(-4, 4));
-    body.angularVelocity.set(rand(-12, 12), rand(-12, 12), rand(-12, 12));
+    body.linearDamping = 0.05;
+    // 像爆炸一樣從桌子中心往四面八方噴出去
+    const angle = Math.atan2(body.position.z, body.position.x) + rand(-0.6, 0.6);
+    const burst = rand(5, 13);
+    body.velocity.set(Math.cos(angle) * burst, rand(12, 22), Math.sin(angle) * burst);
+    body.angularVelocity.set(rand(-25, 25), rand(-25, 25), rand(-25, 25));
     world.addBody(body);
     links.push({ body, group: piece.group });
   }
@@ -81,8 +84,9 @@ export function createFlip({ table, pieces, floorY }) {
     step(dt) {
       world.step(1 / 60, dt, 3);
       for (const { body, group } of links) {
-        group.position.copy(body.position);
-        group.quaternion.copy(body.quaternion);
+        // 用物理引擎算好的「兩步之間的平滑位置」，慢動作時畫面才不會一頓一頓
+        group.position.copy(body.interpolatedPosition);
+        group.quaternion.copy(body.interpolatedQuaternion);
       }
     },
   };

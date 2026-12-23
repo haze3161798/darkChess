@@ -5,7 +5,7 @@
 // 兩種難度都不會偷看還沒翻開的棋子
 // ============================================================
 
-import { generateMoves, applyMove, cloneGame } from './rules.js';
+import { generateMoves, applyMove, cloneGame, canCapture } from './rules.js';
 
 // 每種棋子的價值（砲和兵的實際威力比大小順序高，所以另外給分）
 const VALUE = { K: 100, A: 55, E: 30, R: 18, H: 10, C: 32, P: 8 };
@@ -173,6 +173,40 @@ function chooseAdvanced(state) {
     }
   }
   return best;
+}
+
+// ---------- 判斷是不是已經沒救了（沒救就掀桌認輸） ----------
+
+// attacker 這顆棋有沒有可能吃掉 target（砲只要場上還有第三顆棋可以當砲架就算可以）
+function couldEverCapture(attacker, target, totalPieces) {
+  if (attacker.type === 'C') return totalPieces >= 3;
+  return canCapture(attacker, target);
+}
+
+// 只在「所有棋子都翻開」之後才判斷，因為還有暗子就還有翻盤的運氣
+// 符合下面任一種就算沒救：
+// 1. 往後推算，不管怎麼走都會在幾步內輸掉
+// 2. 自己剩下的棋子永遠吃不到對方任何一顆，而對方吃得到自己
+export function shouldResign(state) {
+  if (state.winner !== null || state.chainFrom !== null) return false;
+  const me = state.turn;
+  const myColor = state.playerColor[me];
+  if (myColor === null) return false;
+  const pieces = state.board.filter(Boolean);
+  if (pieces.some((p) => !p.revealed)) return false;
+
+  const mine = pieces.filter((p) => p.color === myColor);
+  const theirs = pieces.filter((p) => p.color !== myColor);
+  const iCanBite = mine.some((a) => theirs.some((t) => couldEverCapture(a, t, pieces.length)));
+  const theyCanBite = theirs.some((a) => mine.some((t) => couldEverCapture(a, t, pieces.length)));
+  if (!iCanBite && theyCanBite) return true;
+
+  const moves = generateMoves(state);
+  return moves.every((move) => {
+    const next = cloneGame(state);
+    applyMove(next, move);
+    return search(next, 5, -Infinity, Infinity, me) <= -9000;
+  });
 }
 
 // ---------- 對外的入口 ----------

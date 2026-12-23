@@ -358,8 +358,12 @@ export function createScene(container, { onCellClick }) {
 
   // ---------- 掀桌 ----------
   let flip = null;
+  let flipTime = 0; // 掀桌後經過的時間（秒）
+  const shake = new THREE.Vector3(); // 鏡頭震動的偏移量
+  const BLOOM_NORMAL = 0.55;
   function flipTable() {
     if (flip) return;
+    flipTime = 0;
     tweens = [];
     setHighlights(null, []);
     setLastMove(null);
@@ -374,10 +378,10 @@ export function createScene(container, { onCellClick }) {
     });
     // 鏡頭往後拉遠，才看得到整個掀桌的場面
     const from = camera.position.clone();
-    const to = from.clone().multiplyScalar(1.5);
+    const to = from.clone().multiplyScalar(1.9);
     const targetFrom = controls.target.clone();
-    const targetTo = new THREE.Vector3(0, -2, 0);
-    tween(0.7, (k) => {
+    const targetTo = new THREE.Vector3(0, 1, 0);
+    tween(1.1, (k) => {
       camera.position.lerpVectors(from, to, k);
       controls.target.lerpVectors(targetFrom, targetTo, k);
     });
@@ -388,6 +392,9 @@ export function createScene(container, { onCellClick }) {
   function reset(board, captured = { red: [], black: [] }) {
     flip = null;
     tweens = [];
+    camera.position.sub(shake);
+    shake.set(0, 0, 0);
+    bloom.strength = BLOOM_NORMAL;
     for (const group of pieceGroups.values()) scene.remove(group);
     pieceGroups.clear();
     tableGroup.position.set(0, -TABLE_T / 2, 0);
@@ -457,6 +464,8 @@ export function createScene(container, { onCellClick }) {
     const now = performance.now();
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
+    camera.position.sub(shake); // 先把上一格的震動還原，才不會越震越偏
+    shake.set(0, 0, 0);
     if (tweens.length) {
       const running = tweens;
       const still = [];
@@ -470,7 +479,20 @@ export function createScene(container, { onCellClick }) {
       // 動畫途中若被清空（重新開始、掀桌），就不要把舊動畫放回去
       if (tweens === running) tweens = still;
     }
-    if (flip) flip.step(dt);
+    if (flip) {
+      flipTime += dt;
+      // 慢動作：一開始正常速度爆開，接著放慢讓棋子在空中飛一下，再恢復正常速度
+      let speed = 1;
+      if (flipTime > 0.3 && flipTime <= 1.6) speed = 0.22;
+      else if (flipTime > 1.6 && flipTime < 2.1) speed = 0.22 + ((flipTime - 1.6) / 0.5) * 0.78;
+      flip.step(dt * speed);
+      // 鏡頭震動：剛掀起來時最劇烈，之後逐漸平息
+      const power = Math.max(0, 1 - flipTime / 0.9) * 0.5;
+      shake.set((Math.random() - 0.5) * power, (Math.random() - 0.5) * power, (Math.random() - 0.5) * power);
+      camera.position.add(shake);
+      // 霓虹爆閃：掀桌瞬間整個畫面亮一下
+      bloom.strength = BLOOM_NORMAL + Math.max(0, 1 - flipTime / 0.6) * 1.8;
+    }
     controls.update();
     composer.render();
   });

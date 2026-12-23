@@ -6,7 +6,7 @@
 import './style.css';
 import { createGame, cloneGame, generateMoves, applyMove, resign } from './rules.js';
 import { createScene } from './scene.js';
-import { chooseMove } from './ai.js';
+import { chooseMove, shouldResign } from './ai.js';
 import { sound } from './sound.js';
 
 // ---------- 取得畫面上的元件 ----------
@@ -161,6 +161,14 @@ function aiTurn() {
   // 稍等一下再下，讓玩家看得清楚電腦走了哪一步
   setTimeout(() => {
     if (mySession !== session || game.winner !== null) return;
+    // 電腦發現再玩下去也沒救了，就自己掀桌
+    if (shouldResign(game)) {
+      statusEl.textContent = '電腦發現大勢已去…';
+      setTimeout(() => {
+        if (mySession === session && game.winner === null) doResign(1);
+      }, 900);
+      return;
+    }
     const move = chooseMove(game, config.level);
     if (move) perform(move, false);
   }, 500);
@@ -293,14 +301,19 @@ $('resignCancelBtn').addEventListener('click', () => (resignModal.hidden = true)
 $('resignOkBtn').addEventListener('click', () => {
   resignModal.hidden = true;
   if (!game || game.winner !== null) return;
-  const who = config.mode === 'ai' ? 0 : game.turn;
+  doResign(config.mode === 'ai' ? 0 : game.turn);
+});
+
+// 認輸並掀桌（who：認輸的是第幾位玩家，電腦認輸時也走這裡）
+function doResign(who) {
+  resignModal.hidden = true;
   session++; // 作廢還在進行的動畫和電腦思考
   resign(game, who);
   selected = null;
   sound.crash();
   scene.flipTable();
-  showResult(2800);
-});
+  showResult(4600);
+}
 
 // 悔棋
 undoBtn.addEventListener('click', undo);
