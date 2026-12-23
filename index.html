@@ -32,9 +32,11 @@
   <!-- 底部控制列 -->
   <footer class="bottom-bar">
     <button type="button" class="btn btn-accent" id="endChainBtn" hidden>砲停手</button>
+    <button type="button" class="btn" id="undoBtn" disabled>悔棋</button>
     <button type="button" class="btn" id="restartBtn">重新開始</button>
     <button type="button" class="btn btn-danger" id="resignBtn">認輸</button>
     <button type="button" class="btn" id="rulesBtn">遊戲規則</button>
+    <button type="button" class="btn" id="muteBtn" aria-pressed="false">音效：開</button>
   </footer>
 
   <!-- 開局設定視窗 -->
@@ -76,6 +78,8 @@
         <li>開啟「砲可以連打」時，砲吃完若還能再吃，可以繼續吃，或按「砲停手」結束。</li>
         <li>開啟「砲可以打未翻開的棋子」時，砲可以隔一顆棋去打暗子，不論打到哪一方都會被吃掉。</li>
         <li>吃光對方的棋子，或讓對方無棋可走就獲勝。連續 50 步沒有翻棋也沒有吃子算和局。</li>
+        <li>橘色圓圈標示上一步：大圈是棋子走到的位置，小圈是它原本的位置。</li>
+        <li>按「悔棋」可以退回自己的上一步；對電腦時，會連同電腦的回應一起退回。</li>
         <li>拖曳畫面可以旋轉視角，滾輪或雙指可以縮放。</li>
       </ul>
       <div class="modal-actions">

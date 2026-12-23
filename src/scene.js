@@ -241,6 +241,18 @@ export function createScene(container, { onCellClick }) {
     captureMarks.push(makeMark(PIECE_R + 0.03, PIECE_R + 0.11, 0xff3b3b));
   }
 
+  // 上一步的標記：橘色大圈是棋子走到的位置，橘色小圈是它原本的位置
+  const lastToMark = makeMark(PIECE_R + 0.14, PIECE_R + 0.19, 0xff9f1c);
+  const lastFromMark = makeMark(0.26, 0.31, 0xff9f1c);
+
+  function setLastMove(last) {
+    lastToMark.visible = false;
+    lastFromMark.visible = false;
+    if (!last) return;
+    if (last.to !== undefined && last.to !== null) placeMark(lastToMark, last.to);
+    if (last.from !== undefined && last.from !== null) placeMark(lastFromMark, last.from);
+  }
+
   function placeMark(mesh, idx) {
     const p = cellPos(idx);
     mesh.position.set(p.x, markY, p.z);
@@ -279,7 +291,7 @@ export function createScene(container, { onCellClick }) {
 
   const pieceGroups = new Map(); // 棋子編號 → 3D 物件
 
-  function makePiece(piece, idx) {
+  function makePiece(piece, position, scale = 1) {
     const group = new THREE.Group();
     group.add(new THREE.Mesh(bodyGeo, bodyMat));
     // 正面（有字的那一面）
@@ -292,7 +304,8 @@ export function createScene(container, { onCellClick }) {
     bottom.rotation.x = Math.PI / 2;
     bottom.position.y = -PIECE_H / 2 - 0.003;
     group.add(bottom);
-    group.position.copy(cellPos(idx));
+    group.position.copy(position);
+    group.scale.setScalar(scale);
     // 還沒翻開的棋子整顆倒扣
     group.rotation.x = piece.revealed ? 0 : Math.PI;
     scene.add(group);
@@ -349,6 +362,7 @@ export function createScene(container, { onCellClick }) {
     if (flip) return;
     tweens = [];
     setHighlights(null, []);
+    setLastMove(null);
     const pieces = [];
     for (const group of pieceGroups.values()) {
       pieces.push({ group, radius: PIECE_R * group.scale.x, height: PIECE_H * group.scale.x });
@@ -370,7 +384,8 @@ export function createScene(container, { onCellClick }) {
   }
 
   // ---------- 重新擺好一盤棋 ----------
-  function reset(board) {
+  // board：棋盤上的棋子；captured：已經被吃掉、要擺在桌邊的棋子
+  function reset(board, captured = { red: [], black: [] }) {
     flip = null;
     tweens = [];
     for (const group of pieceGroups.values()) scene.remove(group);
@@ -380,9 +395,13 @@ export function createScene(container, { onCellClick }) {
     controls.target.set(0, 0, 0);
     resize(); // 把鏡頭擺回原本的位置
     setHighlights(null, []);
+    setLastMove(null);
     board.forEach((piece, idx) => {
-      if (piece) makePiece(piece, idx);
+      if (piece) makePiece(piece, cellPos(idx));
     });
+    for (const color of ['red', 'black']) {
+      captured[color].forEach((piece, slot) => makePiece(piece, trayPos(color, slot), TRAY_SCALE));
+    }
   }
   tableGroup.position.set(0, -TABLE_T / 2, 0);
 
@@ -456,5 +475,5 @@ export function createScene(container, { onCellClick }) {
     composer.render();
   });
 
-  return { reset, setHighlights, animateFlip, animateMove, animateCapture, flipTable };
+  return { reset, setHighlights, setLastMove, animateFlip, animateMove, animateCapture, flipTable };
 }

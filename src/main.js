@@ -4,15 +4,18 @@
 // ============================================================
 
 import './style.css';
-import { createGame, generateMoves, applyMove, resign } from './rules.js';
+import { createGame, cloneGame, generateMoves, applyMove, resign } from './rules.js';
 import { createScene } from './scene.js';
 import { chooseMove } from './ai.js';
+import { sound } from './sound.js';
 
 // ---------- 取得畫面上的元件 ----------
 const $ = (id) => document.getElementById(id);
 const statusEl = $('status');
 const endChainBtn = $('endChainBtn');
 const resignBtn = $('resignBtn');
+const undoBtn = $('undoBtn');
+const muteBtn = $('muteBtn');
 const setupModal = $('setupModal');
 const rulesModal = $('rulesModal');
 const resignModal = $('resignModal');
@@ -25,6 +28,8 @@ let game = null; // 目前的棋局
 let config = { mode: 'pvp', level: 'beginner', chain: false, hitHidden: false };
 let selected = null; // 目前選取的格子
 let locked = true; // 動畫播放或電腦思考時鎖住點擊，避免狀態錯亂
+let history = []; // 每一步之前的棋局備份，悔棋時用
+let lastMove = null; // 上一步走了哪裡（給畫面標示用）
 let session = 0; // 每開一局加一，用來作廢上一局還沒跑完的動畫和計時
 
 const scene = createScene($('stage'), { onCellClick });
@@ -60,6 +65,7 @@ function refreshUI() {
   const chaining = game.winner === null && game.chainFrom !== null && !isAiTurn();
   endChainBtn.hidden = !chaining;
   resignBtn.disabled = game.winner !== null;
+  undoBtn.disabled = history.length === 0 || game.winner !== null || isAiTurn();
 
   if (game.winner !== null) {
     statusEl.textContent = '遊戲結束';
@@ -87,19 +93,27 @@ function highlight() {
 }
 
 // ---------- 執行一步棋並播放動畫 ----------
-async function perform(move) {
+// byHuman：這一步是不是玩家自己下的（是的話先備份，之後才能悔棋）
+async function perform(move, byHuman) {
   const mySession = session;
   locked = true;
   selected = null;
   scene.setHighlights(null, []);
+  if (byHuman) history.push({ game: cloneGame(game), lastMove });
 
   const event = applyMove(game, move);
+  if (event.type === 'flip') lastMove = { to: event.at };
+  else if (event.type !== 'endChain') lastMove = { from: event.from, to: event.to };
+  scene.setLastMove(lastMove);
   refreshUI();
   if (event.type === 'flip') {
+    sound.flip();
     await scene.animateFlip(event.piece.id);
   } else if (event.type === 'move') {
+    sound.move();
     await scene.animateMove(event.piece.id, event.to);
   } else if (event.type === 'capture') {
+    sound.capture();
     await scene.animateCapture(event.piece.id, event.to, event.captured.id, event.captured.color, event.slot);
   }
   if (mySession !== session) return; // 這一局已經被重新開始或掀桌了
@@ -118,6 +132,26 @@ async function perform(move) {
     highlight();
   }
   locked = false;
+  refreshUI();
+}
+
+// ---------- 悔棋：退回玩家自己的上一步 ----------
+function undo() {
+  if (!game || locked || game.winner !== null || history.length === 0) return;
+  session++;
+  const backup = history.pop();
+  game = backup.game;
+  lastMove = backup.lastMove;
+  selected = null;
+  scene.reset(game.board, game.captured);
+  scene.setLastMove(lastMove);
+  sound.undo();
+  // 如果退回到砲連打的途中，繼續選取那顆砲
+  if (game.chainFrom !== null) {
+    selected = game.chainFrom;
+    highlight();
+  }
+  refreshUI();
 }
 
 // ---------- 電腦下棋 ----------
@@ -128,7 +162,7 @@ function aiTurn() {
   setTimeout(() => {
     if (mySession !== session || game.winner !== null) return;
     const move = chooseMove(game, config.level);
-    if (move) perform(move);
+    if (move) perform(move, false);
   }, 500);
 }
 
@@ -141,12 +175,13 @@ function onCellClick(idx) {
   if (selected !== null) {
     const move = moves.find((m) => m.from === selected && m.to === idx);
     if (move) {
-      perform(move);
+      perform(move, true);
       return;
     }
     if (game.chainFrom !== null) return; // 砲連打時不能換棋子
     // 點到自己另一顆可以動的棋子就改選它，否則取消選取
     selected = moves.some((m) => m.from === idx) && idx !== selected ? idx : null;
+    if (selected !== null) sound.select();
     highlight();
     return;
   }
@@ -155,11 +190,12 @@ function onCellClick(idx) {
   if (!piece) return;
   if (!piece.revealed) {
     const flip = moves.find((m) => m.type === 'flip' && m.at === idx);
-    if (flip) perform(flip);
+    if (flip) perform(flip, true);
     return;
   }
   if (moves.some((m) => m.from === idx)) {
     selected = idx;
+    sound.select();
     highlight();
   }
 }
@@ -171,13 +207,16 @@ function showResult(delay) {
   refreshUI();
   let title = '遊戲結束';
   let text = '';
+  let jingle = 'win';
   if (game.winner === 'draw') {
+    jingle = 'draw';
     title = '和局';
     text = '連續 50 步沒有翻棋也沒有吃子，這一局平手。';
   } else {
     const winner = game.winner;
     const loser = 1 - winner;
     if (config.mode === 'ai') title = winner === 0 ? '你贏了！' : '電腦獲勝';
+    if (config.mode === 'ai' && winner === 1) jingle = 'lose';
     else title = `${playerName(winner)}獲勝！`;
     if (game.reason === 'resign') text = `${nameWithSide(loser)}掀桌認輸了。`;
     else if (game.reason === 'nomove') text = `${nameWithSide(loser)}已經無棋可走。`;
@@ -188,6 +227,7 @@ function showResult(delay) {
     $('resultTitle').textContent = title;
     $('resultText').textContent = text;
     resultModal.hidden = false;
+    sound[jingle]();
   }, delay);
 }
 
@@ -203,6 +243,8 @@ function startGame() {
   game = createGame({ chain: config.chain, hitHidden: config.hitHidden });
   selected = null;
   locked = false;
+  history = [];
+  lastMove = null;
   scene.reset(game.board);
   setupModal.hidden = true;
   resultModal.hidden = true;
@@ -234,7 +276,7 @@ $('rulesCloseBtn').addEventListener('click', () => (rulesModal.hidden = true));
 
 endChainBtn.addEventListener('click', () => {
   if (!game || locked || game.chainFrom === null || isAiTurn()) return;
-  perform({ type: 'endChain' });
+  perform({ type: 'endChain' }, true);
 });
 
 // 認輸：先確認，確定後掀桌
@@ -255,6 +297,18 @@ $('resignOkBtn').addEventListener('click', () => {
   session++; // 作廢還在進行的動畫和電腦思考
   resign(game, who);
   selected = null;
+  sound.crash();
   scene.flipTable();
   showResult(2800);
+});
+
+// 悔棋
+undoBtn.addEventListener('click', undo);
+
+// 音效開關
+muteBtn.addEventListener('click', () => {
+  const muted = !sound.isMuted();
+  sound.setMuted(muted);
+  muteBtn.textContent = muted ? '音效：關' : '音效：開';
+  muteBtn.setAttribute('aria-pressed', String(muted));
 });
