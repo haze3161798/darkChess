@@ -39,6 +39,8 @@ function chooseBeginner(state) {
       score += 3;
     } else if (move.type === 'endChain') {
       score += 0;
+    } else if (move.hidden) {
+      score += 4; // 暗吃：不知道會翻到什麼，當成小賭一把
     } else {
       const piece = state.board[move.from];
       const next = cloneGame(state);
@@ -46,7 +48,7 @@ function chooseBeginner(state) {
       const dangerAfter = isAttacked(next, move.to);
       if (move.type === 'capture') {
         const target = state.board[move.to];
-        score += move.hidden ? 6 : 10 + VALUE[target.type];
+        score += 10 + VALUE[target.type];
         if (dangerAfter) score -= VALUE[piece.type] * 0.5;
       } else {
         if (isAttacked(state, move.from)) score += VALUE[piece.type] * 0.8;
@@ -74,7 +76,7 @@ function evaluate(state, color) {
   return score;
 }
 
-// 需要靠運氣的走法（翻棋、砲打暗子）
+// 需要靠運氣的走法（翻棋、暗吃）
 function isChance(move) {
   return move.type === 'flip' || (move.type === 'capture' && move.hidden);
 }

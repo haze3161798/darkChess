@@ -54,9 +54,9 @@
         <label class="option"><input type="radio" name="level" value="advanced"> 進階</label>
       </fieldset>
       <fieldset>
-        <legend>砲的規則</legend>
+        <legend>進階規則</legend>
         <label class="option"><input type="checkbox" id="optChain"> 砲可以連打（吃完還能吃就繼續）</label>
-        <label class="option"><input type="checkbox" id="optHidden"> 砲可以打未翻開的棋子</label>
+        <label class="option"><input type="checkbox" id="optHidden"> 可以吃未翻開的棋子（暗吃）</label>
       </fieldset>
       <div class="modal-actions">
         <button type="button" class="btn" id="setupCancelBtn" hidden>取消</button>
@@ -76,7 +76,7 @@
         <li>兵／卒可以吃帥／將，帥／將不能吃兵／卒。</li>
         <li>炮／包不吃子時走一格；吃子時必須隔一顆棋，距離不限，什麼棋都能吃。</li>
         <li>開啟「砲可以連打」時，砲吃完若還能再吃，可以繼續吃，或按「砲停手」結束。</li>
-        <li>開啟「砲可以打未翻開的棋子」時，砲可以隔一顆棋去打暗子，不論打到哪一方都會被吃掉。</li>
+        <li>開啟「可以吃未翻開的棋子」時，所有棋子都可以去吃暗子：一般棋子吃隔壁的，炮／包要隔一顆棋。翻開後若是對方的棋而且吃得掉（一般棋子要大於或等於對方，炮／包什麼都能吃），就吃掉；若是自己的棋或比自己大，就只會翻開，出手的棋留在原地，並且直接換對方（連打也到此為止）。</li>
         <li>吃光對方的棋子，或讓對方無棋可走就獲勝。連續 50 步沒有翻棋也沒有吃子算和局。</li>
         <li>橘色圓圈標示上一步：大圈是棋子走到的位置，小圈是它原本的位置。</li>
         <li>按「悔棋」可以退回自己的上一步；對電腦時，會連同電腦的回應一起退回。</li>

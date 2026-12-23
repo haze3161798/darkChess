@@ -102,11 +102,11 @@ async function perform(move, byHuman) {
   if (byHuman) history.push({ game: cloneGame(game), lastMove });
 
   const event = applyMove(game, move);
-  if (event.type === 'flip') lastMove = { to: event.at };
+  if (event.type === 'flip' || event.type === 'reveal') lastMove = { to: event.at };
   else if (event.type !== 'endChain') lastMove = { from: event.from, to: event.to };
   scene.setLastMove(lastMove);
   refreshUI();
-  if (event.type === 'flip') {
+  if (event.type === 'flip' || event.type === 'reveal') {
     sound.flip();
     await scene.animateFlip(event.piece.id);
   } else if (event.type === 'move') {

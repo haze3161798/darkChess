@@ -142,8 +142,15 @@ export function generateMoves(state) {
       const target = state.board[j];
       if (!target) {
         moves.push({ type: 'move', from: i, to: j });
-      } else if (target.revealed && target.color !== color && piece.type !== 'C' && canCapture(piece, target)) {
-        moves.push({ type: 'capture', from: i, to: j, hidden: false });
+      } else if (piece.type === 'C') {
+        // 砲不能吃隔壁的棋，只能隔一顆打（在下面另外處理）
+      } else if (target.revealed) {
+        if (target.color !== color && canCapture(piece, target)) {
+          moves.push({ type: 'capture', from: i, to: j, hidden: false });
+        }
+      } else if (state.options.hitHidden) {
+        // 暗吃：去吃隔壁還沒翻開的棋，吃不吃得掉要翻開才知道
+        moves.push({ type: 'capture', from: i, to: j, hidden: true });
       }
     }
     if (piece.type === 'C') moves.push(...cannonCaptures(state, i, color));
@@ -220,6 +227,17 @@ export function applyMove(state, move) {
     const piece = state.board[move.from];
     const target = state.board[move.to];
     const wasHidden = !target.revealed;
+
+    // 暗吃失敗（翻開是自己人，或是比自己大而吃不掉）：
+    // 只把那顆棋翻開，出手的棋留在原地，直接換對方
+    const edible = target.color !== piece.color && (piece.type === 'C' || canCapture(piece, target));
+    if (wasHidden && !edible) {
+      target.revealed = true;
+      state.idleCount = 0;
+      endTurn(state);
+      return { type: 'reveal', from: move.from, at: move.to, piece: target };
+    }
+
     target.revealed = true;
     state.captured[target.color].push(target);
     const slot = state.captured[target.color].length - 1;
