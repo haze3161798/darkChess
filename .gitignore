@@ -1,0 +1,4 @@
+# 套件存放處（用 npm install 就能重新產生）
+node_modules
+# 打包輸出資料夾（用 npm run build 就能重新產生）
+dist
